@@ -1,0 +1,39 @@
+// app/index.tsx
+import { View, Text, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+
+export default function LandingPage() {
+  const router = useRouter();
+
+  return (
+    <View style={styles.container}>
+      <Image
+        source={require('../assets/images/opensky-logo.png')}
+        style={styles.logo}
+      />
+
+      <TouchableOpacity
+        style={styles.loginBtn}
+        onPress={() => router.push('/login-form')}
+      >
+        <Text style={styles.loginText}>LOGIN</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.registerBtn}
+        onPress={() => router.push('/register')}
+      >
+        <Text style={styles.registerText}>REGISTER</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
+  logo: { width: 300, height: 300, marginBottom: 40 },
+  loginBtn: { width: '80%', backgroundColor: '#00FF00', padding: 15, borderRadius: 10, alignItems: 'center', marginBottom: 15 },
+  loginText: { color: '#000', fontWeight: 'bold', fontSize: 16 },
+  registerBtn: { width: '80%', backgroundColor: '#fff', padding: 15, borderRadius: 10, alignItems: 'center' },
+  registerText: { color: '#000', fontWeight: 'bold', fontSize: 16 },
+});
