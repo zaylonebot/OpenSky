@@ -13,7 +13,7 @@ import {
   TextInput,
   TouchableOpacity
 } from 'react-native';
-import { auth } from './firebase'; // ✅ uses your firebase.ts
+import { auth } from './firebase' // ✅ uses your firebase.ts
 
 export default function LoginForm() {
   const router = useRouter();

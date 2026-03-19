@@ -1,7 +1,11 @@
-// app/status.tsx
 import { MaterialIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import {
+  collection,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -31,21 +35,22 @@ export default function Status() {
   });
   const [loading, setLoading] = useState(true);
 
-  const fetchStatus = async () => {
-    try {
-      const user = auth.currentUser;
-      if (!user) {
-        router.replace('/'); // Not logged in
-        return;
-      }
+  useEffect(() => {
+    const user = auth.currentUser;
 
-      setUsername(user.displayName || user.email?.split('@')[0]);
+    if (!user) {
+      router.replace('/');
+      return;
+    }
 
-      // Fetch requests for this user
-      const requestsRef = collection(db, 'requests');
-      const q = query(requestsRef, where('userId', '==', user.uid));
-      const snapshot = await getDocs(q);
+    setUsername(user.displayName || user.email?.split('@')[0]);
 
+    // ✅ Correct collection name
+    const requestsRef = collection(db, 'aerialRequests');
+    const q = query(requestsRef, where('userId', '==', user.uid));
+
+    // ✅ REAL-TIME LISTENER
+    const unsubscribe = onSnapshot(q, (snapshot) => {
       let total = 0;
       let pending = 0;
       let inProgress = 0;
@@ -54,21 +59,18 @@ export default function Status() {
       snapshot.forEach((doc) => {
         total += 1;
         const status = doc.data().status || 'pending';
+
         if (status === 'pending') pending += 1;
         else if (status === 'in_progress') inProgress += 1;
         else if (status === 'completed') completed += 1;
       });
 
       setCounts({ total, pending, inProgress, completed });
-    } catch (err) {
-      console.log('Error fetching status:', err);
-    } finally {
       setLoading(false);
-    }
-  };
+    });
 
-  useEffect(() => {
-    fetchStatus();
+    // Cleanup listener when leaving page
+    return () => unsubscribe();
   }, []);
 
   if (loading) {
@@ -81,13 +83,11 @@ export default function Status() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      {/* Header */}
       <Text style={styles.welcome}>Welcome {username || 'User'}!</Text>
       <Text style={styles.subtitle}>
         Manage your aerial survey requests and track their progress.
       </Text>
 
-      {/* Status Cards */}
       <View style={styles.card}>
         <View>
           <Text style={styles.cardLabel}>Total Requests</Text>
@@ -120,14 +120,12 @@ export default function Status() {
         <MaterialIcons name="check-circle" size={26} color="#2AFF6A" />
       </View>
 
-      {/* Map Card */}
       <View style={styles.mapCard}>
         <Text style={styles.mapTitle}>Stay Safe, Build Smart</Text>
         <Text style={styles.mapDesc}>
           Our Aerial Survey helps you identify geo-hazards before construction.
         </Text>
 
-        {/* ✅ Map Button */}
         <TouchableOpacity
           style={styles.mapBtn}
           onPress={() => router.push('/map')}
@@ -140,22 +138,9 @@ export default function Status() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#0B0B0B',
-    padding: 20,
-  },
-  welcome: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 4,
-  },
-  subtitle: {
-    color: '#9A9A9A',
-    fontSize: 14,
-    marginBottom: 20,
-  },
+  container: { flexGrow: 1, backgroundColor: '#0B0B0B', padding: 20 },
+  welcome: { color: '#fff', fontSize: 22, fontWeight: 'bold', marginBottom: 4 },
+  subtitle: { color: '#9A9A9A', fontSize: 14, marginBottom: 20 },
   card: {
     backgroundColor: '#161616',
     borderRadius: 14,
@@ -167,16 +152,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#222',
   },
-  cardLabel: {
-    color: '#A0A0A0',
-    fontSize: 13,
-    marginBottom: 2,
-  },
-  cardValue: {
-    color: '#FFFFFF',
-    fontSize: 26,
-    fontWeight: 'bold',
-  },
+  cardLabel: { color: '#A0A0A0', fontSize: 13, marginBottom: 2 },
+  cardValue: { color: '#FFFFFF', fontSize: 26, fontWeight: 'bold' },
   mapCard: {
     marginTop: 30,
     backgroundColor: '#161616',
@@ -185,26 +162,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#222',
   },
-  mapTitle: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 8,
-  },
-  mapDesc: {
-    color: '#9A9A9A',
-    fontSize: 14,
-    marginBottom: 16,
-  },
+  mapTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: 'bold', marginBottom: 8 },
+  mapDesc: { color: '#9A9A9A', fontSize: 14, marginBottom: 16 },
   mapBtn: {
     backgroundColor: '#00ff00',
     paddingVertical: 12,
     borderRadius: 12,
     alignItems: 'center',
   },
-  mapBtnText: {
-    color: '#000',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
+  mapBtnText: { color: '#000', fontWeight: 'bold', fontSize: 16 },
 });

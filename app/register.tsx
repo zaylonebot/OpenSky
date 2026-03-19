@@ -173,8 +173,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   loginText: {
-    color: 'white',
+    color : 'white',
     textDecorationLine: 'underline',
     marginTop: 15,
-  },
+  }
 });

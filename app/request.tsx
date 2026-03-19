@@ -1,9 +1,8 @@
-// app/request.tsx
 import { MaterialIcons } from '@expo/vector-icons';
 import { Picker } from '@react-native-picker/picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   Keyboard,
@@ -17,12 +16,9 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
-import { auth, db } from './firebase'; // ✅ import auth
+import { auth, db } from './firebase';
 
-type Option = {
-  label: string;
-  value: string;
-};
+type Option = { label: string; value: string };
 
 const REQUEST_TYPES: Option[] = [
   { label: 'House Construction Planning', value: 'house_planning' },
@@ -39,6 +35,7 @@ const AERIAL_SERVICES: Option[] = [
 
 export default function Request() {
   const router = useRouter();
+  const params = useLocalSearchParams();
 
   const [fullName, setFullName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
@@ -46,9 +43,30 @@ export default function Request() {
   const [aerialService, setAerialService] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
 
+  const [pinLatitude, setPinLatitude] = useState<number | null>(null);
+  const [pinLongitude, setPinLongitude] = useState<number | null>(null);
+  const [pinAddress, setPinAddress] = useState<string>('');
+
+  // ✅ Correct way for expo-router
+  useEffect(() => {
+    if (params.latitude && params.longitude) {
+      setPinLatitude(Number(params.latitude));
+      setPinLongitude(Number(params.longitude));
+    }
+
+    if (params.address && typeof params.address === 'string') {
+      setPinAddress(decodeURIComponent(params.address));
+    }
+  }, [params]);
+
   const submitRequest = async () => {
     if (!fullName || !contactNumber || !requestType || !aerialService) {
       Alert.alert('Incomplete', 'Please fill in all required fields.');
+      return;
+    }
+
+    if (pinLatitude === null || pinLongitude === null) {
+      Alert.alert('Location Missing', 'Please select a location on the map.');
       return;
     }
 
@@ -59,35 +77,24 @@ export default function Request() {
         return;
       }
 
-      // Add request to Firestore
-      await addDoc(collection(db, 'requests'), {
-        userId: user.uid, // ✅ connect to current user
+      await addDoc(collection(db, 'aerialRequests'), {
+        userId: user.uid,
         fullName,
         contactNumber,
         requestType,
         aerialService,
         notes,
-        status: 'pending', // ✅ default status
+        status: 'pending',
         createdAt: serverTimestamp(),
+        latitude: pinLatitude,
+        longitude: pinLongitude,
+        address: pinAddress,
       });
 
-      Alert.alert(
-        'Request Submitted',
-        'Your request has been sent for review.',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.push('/status'),
-          },
-        ]
-      );
+      Alert.alert('Request Submitted', 'Your request has been sent.', [
+        { text: 'OK', onPress: () => router.push('/status') },
+      ]);
 
-      // Clear form
-      setFullName('');
-      setContactNumber('');
-      setRequestType(null);
-      setAerialService(null);
-      setNotes('');
     } catch (error: any) {
       Alert.alert('Submission Failed', error.message);
     }
@@ -137,7 +144,6 @@ export default function Request() {
               <Picker
                 selectedValue={requestType}
                 onValueChange={(value) => setRequestType(value)}
-                dropdownIconColor="#00FF00"
                 style={styles.picker}
               >
                 <Picker.Item label="Select Request Type..." value={null} />
@@ -155,7 +161,6 @@ export default function Request() {
               <Picker
                 selectedValue={aerialService}
                 onValueChange={(value) => setAerialService(value)}
-                dropdownIconColor="#00FF00"
                 style={styles.picker}
               >
                 <Picker.Item label="Select Service..." value={null} />
@@ -166,12 +171,25 @@ export default function Request() {
             </View>
           </View>
 
+          {/* Selected Location */}
+          {pinLatitude !== null && pinLongitude !== null && (
+            <View style={styles.card}>
+              <Text style={styles.sectionTitle}>Selected Location</Text>
+              <Text style={{ color: '#fff' }}>
+                {pinAddress || 'Coordinates'}:
+              </Text>
+              <Text style={{ color: '#00FF00', marginTop: 5 }}>
+                {pinLatitude}, {pinLongitude}
+              </Text>
+            </View>
+          )}
+
           {/* Notes */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Additional Notes (Optional)</Text>
             <TextInput
               style={styles.textArea}
-              placeholder="Enter details, location info, or concerns..."
+              placeholder="Enter details..."
               placeholderTextColor="#777"
               multiline
               value={notes}
@@ -191,17 +209,8 @@ export default function Request() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    backgroundColor: '#0A0A0A',
-    padding: 20,
-  },
-  title: {
-    color: '#00FF00',
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginBottom: 25,
-  },
+  container: { flexGrow: 1, backgroundColor: '#0A0A0A', padding: 20 },
+  title: { color: '#00FF00', fontSize: 24, fontWeight: 'bold', marginBottom: 25 },
   card: {
     backgroundColor: '#121212',
     borderRadius: 14,
@@ -210,25 +219,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1F1F1F',
   },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  input: {
-    backgroundColor: '#0E0E0E',
-    color: '#fff',
-    borderRadius: 10,
-    padding: 12,
-  },
-  pickerWrapper: {
-    backgroundColor: '#0E0E0E',
-    borderRadius: 10,
-  },
-  picker: {
-    color: '#fff',
-  },
+  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginBottom: 12 },
+  input: { backgroundColor: '#0E0E0E', color: '#fff', borderRadius: 10, padding: 12 },
+  pickerWrapper: { backgroundColor: '#0E0E0E', borderRadius: 10 },
+  picker: { color: '#fff' },
   textArea: {
     backgroundColor: '#0E0E0E',
     color: '#fff',
@@ -246,10 +240,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  submitText: {
-    color: '#000',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginLeft: 8,
-  },
+  submitText: { color: '#000', fontSize: 16, fontWeight: 'bold', marginLeft: 8 },
 });
